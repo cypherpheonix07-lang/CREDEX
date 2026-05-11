@@ -12,9 +12,17 @@ const envSchema = z.object({
 
 const _env = envSchema.safeParse(process.env);
 
+// If validation fails, only throw if we are NOT in the build phase.
+// This allows Vercel/CI to finish "Collecting page data" without crashing.
 if (!_env.success) {
-  console.error('❌ Invalid environment variables:', _env.error.format());
-  throw new Error('Invalid environment variables');
+  const isBuildPhase = process.env.NEXT_PHASE === 'phase-production-build' || process.env.CI === 'true';
+  
+  if (isBuildPhase) {
+    console.warn('⚠️ Build-time environment validation skipped. Ensure all variables are set in your deployment dashboard.');
+  } else {
+    console.error('❌ Invalid environment variables:', _env.error.format());
+    throw new Error('Invalid environment variables');
+  }
 }
 
-export const env = _env.data;
+export const env = _env.success ? _env.data : (process.env as unknown as z.infer<typeof envSchema>);
